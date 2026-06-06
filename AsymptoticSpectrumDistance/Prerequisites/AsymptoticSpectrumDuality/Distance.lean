@@ -265,7 +265,7 @@ theorem abstractAsympSpecDistance_alt_char [Nonempty (AsymptoticSpectrum p)]
     Proof: uniform convergence of spectral evaluation functions on compact
     spectrum implies convergence of maxima. Uses asympRank = max over spectrum.
 
-    Reference: Appendix A, Lemma A.5. -/
+    Reference: distance.tex lines 3357-3378 -/
 theorem abstractAsympSpecDistance_rank_conv [Nonempty (AsymptoticSpectrum p)]
     (as : ℕ → S) (b : S)
     (hb : ∃ φ : AsymptoticSpectrum p, 1 ≤ AsymptoticSpectrum.eval p b φ)
@@ -438,6 +438,7 @@ theorem abstractAsympSpecDistance_subrank_conv [Nonempty (AsymptoticSpectrum p)]
     (as : ℕ → S) (b : S)
     (hb_gapped : p.IsGapped b)
     (has_gapped : ∀ n, p.IsGapped (as n))
+    (harch : ∀ x : S, p.rel x 0 ∨ p.rel 1 x)
     (hconv : AbstractConvergesTo p as b) :
     Filter.Tendsto (fun n => p.asympSubrank (as n)) Filter.atTop
       (nhds (p.asympSubrank b)) := by
@@ -456,8 +457,9 @@ theorem abstractAsympSpecDistance_subrank_conv [Nonempty (AsymptoticSpectrum p)]
     rw [Real.dist_eq, sub_zero, abs_of_nonneg (abstractAsympSpecDistance_nonneg p _ _)] at h
     exact h
   -- Get spectral points achieving the min for b and as n
-  obtain ⟨φmin_b, hφmin_b⟩ := p.asympSubrank_eq_min_spectrum b hb_gapped
-  obtain ⟨φmin_n, hφmin_n⟩ := p.asympSubrank_eq_min_spectrum (as n) (has_gapped n)
+  obtain ⟨φmin_b, hφmin_b⟩ := p.asympSubrank_eq_min_spectrum b hb_gapped harch
+  obtain ⟨φmin_n, hφmin_n⟩ :=
+    p.asympSubrank_eq_min_spectrum (as n) (has_gapped n) harch
   -- Upper bound: asympSubrank(as n) < asympSubrank(b) + ε
   have h_upper : p.asympSubrank (as n) < p.asympSubrank b + ε := by
     have habs := abstractSpectralPoint_dist_le p (as n) b φmin_b
@@ -482,7 +484,7 @@ theorem abstractAsympSpecDistance_subrank_conv [Nonempty (AsymptoticSpectrum p)]
     F(a₁), F(a₂), ... is monotone and converges to F(b), then
     a₁, a₂, ... converges to b in asymptotic spectrum distance.
 
-    Reference: Appendix A, Lemma A.6. -/
+    Reference: distance.tex lines 3381-3388 -/
 theorem abstract_dini_convergence [Nonempty (AsymptoticSpectrum p)]
     (as : ℕ → S) (b : S)
     (hmono : (∀ F : AsymptoticSpectrum p, Monotone (fun n => AsymptoticSpectrum.eval p (as n) F)) ∨

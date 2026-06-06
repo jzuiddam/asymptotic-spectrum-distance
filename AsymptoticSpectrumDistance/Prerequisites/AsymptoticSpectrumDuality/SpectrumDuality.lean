@@ -330,6 +330,7 @@ theorem asympSubrank_le_spectralPoint (φ : AsymptoticSpectrum p) (a : S) :
     - th:asympsubrank-almost for intermediate characterization
     - lem:gapped to strengthen the bounds -/
 theorem asympSubrank_eq_iInf_spectrum (a : S) (ha : p.IsGapped a)
+    (harch : ∀ x : S, p.rel x 0 ∨ p.rel 1 x)
     [Nonempty (AsymptoticSpectrum p)] :
     p.asympSubrank a = ⨅ φ : AsymptoticSpectrum p, AsymptoticSpectrum.eval p a φ := by
   apply le_antisymm
@@ -338,8 +339,8 @@ theorem asympSubrank_eq_iInf_spectrum (a : S) (ha : p.IsGapped a)
     intro φ
     exact asympSubrank_le_spectralPoint p φ a
   · -- inf ≤ asympSubrank a: requires gapped condition
-    -- Handle three cases: strictly gapped, equiv to 0, equiv to 1
-    rcases ha with ⟨k, hk_pos, hgap⟩ | ha0 | ⟨ha1, h1a⟩
+    -- Handle three cases: strictly gapped, ≤_P 0, or ∃φ φ(a)=1
+    rcases ha with ⟨k, hk_pos, hgap⟩ | ha0 | ⟨φ₀, hφ₀⟩
     · -- Case 1: strictly gapped (∃k > 0, 2 ≤_P a^k)
       -- Proof (from survey.tex Lemma lem:gapped):
       -- 1. Let s = inf φ(a). From gapped (a^k ≥_P 2): all φ(a)^k ≥ 2, so s ≥ 1.
@@ -650,42 +651,29 @@ theorem asympSubrank_eq_iInf_spectrum (a : S) (ha : p.IsGapped a)
         linarith
       simp only [heq_zero, ciInf_const]
       exact p.asympSubrank_nonneg a
-    · -- Case 3: a ≡ 1 (a is equivalent to 1)
-      -- All spectral points give φ(a) = 1 since φ(1) ≤ φ(a) ≤ φ(1)
-      have heq_one : ∀ φ : AsymptoticSpectrum p, AsymptoticSpectrum.eval p a φ = 1 := by
-        intro φ
-        have h1 : AsymptoticSpectrum.eval p a φ ≤ AsymptoticSpectrum.eval p (1 : S) φ :=
-          AsymptoticSpectrum.eval_mono p φ ha1
-        have h2 : AsymptoticSpectrum.eval p (1 : S) φ ≤ AsymptoticSpectrum.eval p a φ :=
-          AsymptoticSpectrum.eval_mono p φ h1a
-        have h3 : AsymptoticSpectrum.eval p (1 : S) φ = 1 := AsymptoticSpectrum.eval_one p φ
+    · -- Case 3: ∃ φ₀ with φ₀(a) = 1 (survey def:gapped disjunct (iii), tex:1912-1916).
+      -- Goal: ⨅ φ, φ(a) ≤ asympSubrank a.
+      -- φ₀(a) = 1 > 0 forces ¬(a ≤_P 0); the Strong-Archimedean hypothesis `harch`
+      -- then gives 1 ≤_P a, hence asympSubrank a ≥ 1, while ⨅ ≤ φ₀(a) = 1.
+      have hnot0 : ¬ p.rel a 0 := by
+        intro h0
+        have hle := AsymptoticSpectrum.eval_mono p φ₀ h0
+        rw [AsymptoticSpectrum.eval_zero p φ₀, hφ₀] at hle
         linarith
-      simp only [heq_one, ciInf_const]
-      -- asympSubrank(a) = 1 when a ≡ 1: use one_le_asympSubrank_le_asympRank
-      have h1a' : p.rel (1 : S) a := h1a
-      have ⟨h_ge1, h_le_arank⟩ := p.one_le_asympSubrank_le_asympRank h1a'
-      have hasub_eq_1 : p.asympSubrank a = 1 := by
-        apply le_antisymm
-        · -- asympSubrank a ≤ 1: since a ≤_P 1, rank(a) ≤ 1, so asympRank ≤ 1
-          have hrank_a_le_1 : p.rank a ≤ 1 := by
-            rw [p.rank_le_iff a 1]
-            convert ha1 using 1
-            simp only [Nat.cast_one]
-          calc p.asympSubrank a ≤ p.asympRank a := h_le_arank
-            _ ≤ (p.rank a : ℝ) := by
-                have hmem : (p.rank (a ^ 1) : ℝ) ^ (1 / (1 : ℝ)) ∈ p.asympRankSet a := by
-                  simp only [asympRankSet, Set.mem_image, Set.mem_Ici]
-                  exact ⟨1, Nat.le_refl 1, by simp⟩
-                simp only [pow_one, one_div, inv_one, Real.rpow_one] at hmem
-                exact csInf_le (p.asympRankSet_bddBelow a) hmem
-            _ ≤ (1 : ℝ) := by exact_mod_cast hrank_a_le_1
-        · exact h_ge1
-      rw [hasub_eq_1]
+      have h1a : p.rel 1 a := (harch a).resolve_left hnot0
+      have hbdd : BddBelow (Set.range (fun φ : AsymptoticSpectrum p =>
+          AsymptoticSpectrum.eval p a φ)) :=
+        ⟨0, fun x ⟨ψ, hψ⟩ => hψ ▸ AsymptoticSpectrum.eval_nonneg p ψ a⟩
+      have hs_le1 : (⨅ φ : AsymptoticSpectrum p, AsymptoticSpectrum.eval p a φ) ≤ 1 :=
+        (ciInf_le hbdd φ₀).trans (le_of_eq hφ₀)
+      have hasub : (1 : ℝ) ≤ p.asympSubrank a :=
+        (p.one_le_asympSubrank_le_asympRank h1a).1
+      exact hs_le1.trans hasub
 
 /-- When the spectrum is nonempty, compact, and the element is gapped,
     the infimum is achieved. This gives asympSubrank(a) = min_{φ ∈ X} φ(a). -/
 theorem asympSubrank_eq_min_spectrum [Nonempty (AsymptoticSpectrum p)] (a : S)
-    (ha : p.IsGapped a) :
+    (ha : p.IsGapped a) (harch : ∀ x : S, p.rel x 0 ∨ p.rel 1 x) :
     ∃ φ : AsymptoticSpectrum p, p.asympSubrank a = AsymptoticSpectrum.eval p a φ := by
   -- By compactness of X and continuity of eval, the inf is achieved
   -- Uses IsCompact.exists_isMinOn
@@ -710,7 +698,7 @@ theorem asympSubrank_eq_min_spectrum [Nonempty (AsymptoticSpectrum p)] (a : S)
     · apply le_ciInf
       intro φ
       exact hmin (Set.mem_univ φ)
-  rw [asympSubrank_eq_iInf_spectrum p a ha, hinf_eq]
+  rw [asympSubrank_eq_iInf_spectrum p a ha harch, hinf_eq]
 
 /-! ### Multiplicativity via Spectral Duality -/
 
@@ -764,7 +752,8 @@ theorem asympRank_mul_le_of_spectrum [Nonempty (AsymptoticSpectrum p)] (a b : S)
     Note: This version requires all three elements (a, b, and a*b) to be gapped
     to use the full spectral characterization. -/
 theorem le_asympSubrank_mul_of_spectrum [Nonempty (AsymptoticSpectrum p)] (a b : S)
-    (ha : p.IsGapped a) (hb : p.IsGapped b) (hab : p.IsGapped (a * b)) :
+    (ha : p.IsGapped a) (hb : p.IsGapped b) (hab : p.IsGapped (a * b))
+    (harch : ∀ x : S, p.rel x 0 ∨ p.rel 1 x) :
     p.asympSubrank a * p.asympSubrank b ≤ p.asympSubrank (a * b) := by
   -- Bounded below by 0
   have hbdd_a : BddBelow (Set.range (AsymptoticSpectrum.eval p a)) := by
@@ -772,8 +761,8 @@ theorem le_asympSubrank_mul_of_spectrum [Nonempty (AsymptoticSpectrum p)] (a b :
   have hbdd_b : BddBelow (Set.range (AsymptoticSpectrum.eval p b)) := by
     use 0; intro x hx; obtain ⟨φ, rfl⟩ := hx; exact AsymptoticSpectrum.eval_nonneg p φ b
   -- Using spectral characterization for gapped elements
-  rw [asympSubrank_eq_iInf_spectrum p a ha, asympSubrank_eq_iInf_spectrum p b hb,
-      asympSubrank_eq_iInf_spectrum p (a * b) hab]
+  rw [asympSubrank_eq_iInf_spectrum p a ha harch, asympSubrank_eq_iInf_spectrum p b hb harch,
+      asympSubrank_eq_iInf_spectrum p (a * b) hab harch]
   -- inf φ(a) * inf φ(b) ≤ inf φ(ab)
   apply le_ciInf
   intro φ
@@ -882,10 +871,11 @@ theorem asympRank_mono_of_spectrum [Nonempty (AsymptoticSpectrum p)] {a b : S}
 
 /-- Asymptotic subrank is monotone: a ≤_P b → asympSubrank(a) ≤ asympSubrank(b) -/
 theorem asympSubrank_mono_of_spectrum [Nonempty (AsymptoticSpectrum p)] {a b : S}
-    (ha : p.IsGapped a) (hb : p.IsGapped b) (hab : p.rel a b) :
+    (ha : p.IsGapped a) (hb : p.IsGapped b) (hab : p.rel a b)
+    (harch : ∀ x : S, p.rel x 0 ∨ p.rel 1 x) :
     p.asympSubrank a ≤ p.asympSubrank b := by
   -- Using spectral characterization for gapped elements
-  rw [asympSubrank_eq_iInf_spectrum p a ha, asympSubrank_eq_iInf_spectrum p b hb]
+  rw [asympSubrank_eq_iInf_spectrum p a ha harch, asympSubrank_eq_iInf_spectrum p b hb harch]
   have hbdd_a : BddBelow (Set.range (AsymptoticSpectrum.eval p a)) := by
     use 0; intro x hx; obtain ⟨φ, rfl⟩ := hx
     exact AsymptoticSpectrum.eval_nonneg p φ a

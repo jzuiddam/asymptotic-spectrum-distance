@@ -335,6 +335,21 @@ theorem graphRank_eq_cliqueCoverNum (G : Graph) :
 
 /-! ### Gapped Graph Condition -/
 
+/-- The fractional clique cover number as an abstract spectral point. -/
+noncomputable def chibar_abstractSpectralPoint :
+    AsymptoticSpectrumDuality.AsymptoticSpectrum graphStrassenPreorder :=
+  ⟨(graphSpectralPointToAbstract chibar_spectralPoint).toFun,
+   (graphSpectralPointToAbstract chibar_spectralPoint).map_zero,
+   (graphSpectralPointToAbstract chibar_spectralPoint).map_one,
+   (graphSpectralPointToAbstract chibar_spectralPoint).map_add,
+   (graphSpectralPointToAbstract chibar_spectralPoint).map_mul,
+   (graphSpectralPointToAbstract chibar_spectralPoint).monotone,
+   (graphSpectralPointToAbstract chibar_spectralPoint).nonneg⟩
+
+/-- The abstract asymptotic spectrum is nonempty (witnessed by χ̄_f). -/
+instance : Nonempty (AsymptoticSpectrumDuality.AsymptoticSpectrum graphStrassenPreorder) :=
+  ⟨chibar_abstractSpectralPoint⟩
+
 /-- IsStrictlyGappedGraph implies the abstract IsGapped condition. -/
 theorem IsStrictlyGappedGraph_implies_IsGapped (a : GraphClass) :
     IsStrictlyGappedGraph a → graphStrassenPreorder.IsGapped a := by
@@ -373,8 +388,7 @@ theorem graph_isGapped (a : GraphClass) : graphStrassenPreorder.IsGapped a := by
         have h1eq : ((1 : ℕ) : GraphClass) = GraphClass.mk (EdgelessGraph 1) :=
           GraphClass.natCast_eq_edgeless 1
         simp only [Nat.cast_one] at h1eq
-        constructor
-        · -- G ≤ 1: G →_G E_1
+        have hG_le_1 : graphStrassenPreorder.rel (GraphClass.mk G) 1 := by
           change graphCohom (GraphClass.mk G) (1 : GraphClass)
           rw [h1eq, graphCohom_mk]
           simp only [EdgelessGraph]
@@ -383,13 +397,20 @@ theorem graph_isGapped (a : GraphClass) : graphStrassenPreorder.IsGapped a := by
           have := hsize u
           have := hsize v
           simp_all
-        · -- 1 ≤ G: E_1 →_G G
+        have h1_le_G : graphStrassenPreorder.rel 1 (GraphClass.mk G) := by
           change graphCohom (1 : GraphClass) (GraphClass.mk G)
           rw [h1eq, graphCohom_mk]
           simp only [EdgelessGraph]
           use fun _ => v₀
           intro u v huv
           fin_cases u; fin_cases v; simp_all
+        refine ⟨chibar_abstractSpectralPoint, ?_⟩
+        have hle := AsymptoticSpectrum.eval_mono graphStrassenPreorder
+          chibar_abstractSpectralPoint hG_le_1
+        have hge := AsymptoticSpectrum.eval_mono graphStrassenPreorder
+          chibar_abstractSpectralPoint h1_le_G
+        rw [AsymptoticSpectrum.eval_one] at hle hge
+        exact le_antisymm hle hge
       · -- G has ≥ 2 vertices and all pairs are adjacent (complete graph)
         -- Complete graphs are equivalent to 1
         push_neg at hsize
@@ -400,8 +421,7 @@ theorem graph_isGapped (a : GraphClass) : graphStrassenPreorder.IsGapped a := by
         have h1eq : ((1 : ℕ) : GraphClass) = GraphClass.mk (EdgelessGraph 1) :=
           GraphClass.natCast_eq_edgeless 1
         simp only [Nat.cast_one] at h1eq
-        constructor
-        · -- G ≤ 1: map all to single vertex
+        have hG_le_1 : graphStrassenPreorder.rel (GraphClass.mk G) 1 := by
           change graphCohom (GraphClass.mk G) (1 : GraphClass)
           rw [h1eq, graphCohom_mk]
           simp only [EdgelessGraph]
@@ -410,13 +430,45 @@ theorem graph_isGapped (a : GraphClass) : graphStrassenPreorder.IsGapped a := by
           -- All distinct pairs in G are adjacent, so hnadj can't hold
           exfalso
           exact hnadj (hindep u v huv)
-        · -- 1 ≤ G: map the single vertex to any vertex of G
+        have h1_le_G : graphStrassenPreorder.rel 1 (GraphClass.mk G) := by
           change graphCohom (1 : GraphClass) (GraphClass.mk G)
           rw [h1eq, graphCohom_mk]
           simp only [EdgelessGraph]
           use fun _ => v₀
           intro u v huv
           fin_cases u; fin_cases v; simp_all
+        refine ⟨chibar_abstractSpectralPoint, ?_⟩
+        have hle := AsymptoticSpectrum.eval_mono graphStrassenPreorder
+          chibar_abstractSpectralPoint hG_le_1
+        have hge := AsymptoticSpectrum.eval_mono graphStrassenPreorder
+          chibar_abstractSpectralPoint h1_le_G
+        rw [AsymptoticSpectrum.eval_one] at hle hge
+        exact le_antisymm hle hge
+
+/-- The graph Strassen preorder satisfies the zero-aware strong-Archimedean
+alternative used by the gapped-spectrum duality theorem. -/
+theorem graph_strong_archimedean :
+    ∀ a : GraphClass, graphStrassenPreorder.rel a 0 ∨ graphStrassenPreorder.rel 1 a := by
+  intro a
+  obtain ⟨G, rfl⟩ := Quotient.exists_rep a
+  by_cases hempty : IsEmpty G.V
+  · left
+    change graphCohom (GraphClass.mk G) 0
+    rw [GraphClass.zero_def, graphCohom_mk]
+    simp only [EdgelessGraph]
+    use fun v => hempty.elim v
+    intro v; exact hempty.elim v
+  · right
+    rw [not_isEmpty_iff] at hempty
+    obtain ⟨v₀⟩ := hempty
+    change graphCohom (1 : GraphClass) (GraphClass.mk G)
+    rw [GraphClass.one_def, graphCohom_mk]
+    simp only [EdgelessGraph]
+    use fun _ => v₀
+    intro u v huv
+    fin_cases u
+    fin_cases v
+    simp_all
 
 /-- The graph asymptotic subrank equals the infimum over abstract spectral points.
     This holds for ALL graph classes (no hypothesis needed) since every graph
@@ -429,6 +481,7 @@ theorem graphAsympSubrank_eq_iInf_spectrum
         AsymptoticSpectrumDuality.AsymptoticSpectrum.eval graphStrassenPreorder a φ := by
   unfold graphAsympSubrank
   exact graphStrassenPreorder.asympSubrank_eq_iInf_spectrum a (graph_isGapped a)
+    graph_strong_archimedean
 
 /-- For any graph, there exists a spectral point achieving the minimum.
     This follows from asympSubrank_eq_min_spectrum in the abstract theory. -/
@@ -440,25 +493,11 @@ theorem graphAsympSubrank_eq_min_spectrum
         AsymptoticSpectrumDuality.AsymptoticSpectrum.eval graphStrassenPreorder a φ := by
   unfold graphAsympSubrank
   exact graphStrassenPreorder.asympSubrank_eq_min_spectrum a (graph_isGapped a)
+    graph_strong_archimedean
 
 /-! ### Asymptotic Rank and Fractional Clique Cover -/
 
 /-- The fractional clique cover number as an abstract spectral point. -/
-noncomputable def chibar_abstractSpectralPoint :
-    AsymptoticSpectrumDuality.AsymptoticSpectrum graphStrassenPreorder :=
-  ⟨(graphSpectralPointToAbstract chibar_spectralPoint).toFun,
-   (graphSpectralPointToAbstract chibar_spectralPoint).map_zero,
-   (graphSpectralPointToAbstract chibar_spectralPoint).map_one,
-   (graphSpectralPointToAbstract chibar_spectralPoint).map_add,
-   (graphSpectralPointToAbstract chibar_spectralPoint).map_mul,
-   (graphSpectralPointToAbstract chibar_spectralPoint).monotone,
-   (graphSpectralPointToAbstract chibar_spectralPoint).nonneg⟩
-
-/-- The abstract asymptotic spectrum is nonempty (witnessed by χ̄_f). -/
-instance : Nonempty (AsymptoticSpectrumDuality.AsymptoticSpectrum graphStrassenPreorder) :=
-  ⟨chibar_abstractSpectralPoint⟩
-
-/-- χ̄_f evaluated on a GraphClass via the abstract spectral point. -/
 theorem chibar_abstractSpectralPoint_eval (a : GraphClass) :
     AsymptoticSpectrumDuality.AsymptoticSpectrum.eval graphStrassenPreorder a
       chibar_abstractSpectralPoint =

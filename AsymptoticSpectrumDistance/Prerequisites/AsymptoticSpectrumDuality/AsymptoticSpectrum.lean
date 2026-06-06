@@ -70,6 +70,10 @@ theorem eval_nonneg (φ : AsymptoticSpectrum p) (a : S) : 0 ≤ eval p a φ :=
 theorem eval_one (φ : AsymptoticSpectrum p) : eval p 1 φ = 1 :=
   φ.map_one
 
+/-- Every spectral point satisfies φ(0) = 0 -/
+theorem eval_zero (φ : AsymptoticSpectrum p) : eval p 0 φ = 0 :=
+  φ.map_zero
+
 /-- φ(ab) = φ(a)φ(b) -/
 theorem eval_mul (φ : AsymptoticSpectrum p) (a b : S) :
     eval p (a * b) φ = eval p a φ * eval p b φ :=
@@ -323,5 +327,34 @@ theorem continuous_eval_finset (as : Finset S) :
   exact continuous_eval p a
 
 end AsymptoticSpectrum
+
+namespace StrassenPreorder
+
+variable (p : StrassenPreorder S)
+
+/-- **Gapped element** (Wigderson–Zuiddam survey `def:gapped`, survey.tex:1912-1914).
+
+    An element `a` is *gapped* if either
+    (i)  there is `k ∈ ℕ` with `a^k ≥_P 2` (strictly gapped), or
+    (iii) there is a spectral point `φ ∈ 𝒳_P` with `φ(a) = 1`.
+
+    We additionally include the zero-aware disjunct
+    (ii) `a ≤_P 0` (the survey works in a zero-free semiring; in a `CommSemiring`
+    the element `0` is gapped via this disjunct).
+
+    NOTE on disjunct (iii): the survey (tex:1916) explicitly warns that requiring
+    `a ∼ 1` (i.e. `a ≤_P 1 ∧ 1 ≤_P a`, "equivalent to 1") instead of merely
+    `∃ φ, φ(a) = 1` is *too strong for our applications* — "tensors do not satisfy
+    this". The earlier formalization used that too-strong form; this definition is
+    the faithful one. The duality theorem `asympSubrank_eq_iInf_spectrum` therefore
+    carries the survey's Strong-Archimedean hypothesis `∀ x, p.rel x 0 ∨ p.rel 1 x`
+    (def:strassen-preorder property 3, tex:704) which the relaxed Lean
+    `StrassenPreorder.archimedean` field does not provide. -/
+def IsGapped (a : S) : Prop :=
+  (∃ k : ℕ, 0 < k ∧ p.rel 2 (a ^ k)) ∨
+  p.rel a 0 ∨
+  (∃ φ : AsymptoticSpectrum p, AsymptoticSpectrum.eval p a φ = 1)
+
+end StrassenPreorder
 
 end AsymptoticSpectrumDuality

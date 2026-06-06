@@ -329,21 +329,10 @@ theorem asympSubrank_nonneg (a : S) : 0 ≤ p.asympSubrank a := by
 
 /-! ### Gapped Elements -/
 
-/-- An element a is "generalized gapped" if either:
-    (i) there exists k ∈ ℕ such that a^k ≥_P 2 (strictly gapped), or
-    (ii) a is equivalent to 0 (i.e., a ≤_P 0), or
-    (iii) a is equivalent to 1 (i.e., a ≤_P 1 and 1 ≤_P a).
-
-    For such elements, asympSubrank(a) = min_{φ ∈ X} φ(a).
-
-    Note: In the graph case, every graph satisfies one of these conditions:
-    - Empty graph: equivalent to 0
-    - Complete graphs: equivalent to 1
-    - Graphs with independent pair: strictly gapped -/
-def IsGapped (a : S) : Prop :=
-  (∃ k : ℕ, 0 < k ∧ p.rel 2 (a ^ k)) ∨
-  p.rel a 0 ∨
-  (p.rel a 1 ∧ p.rel 1 a)
+-- `StrassenPreorder.IsGapped` is defined in `AsymptoticSpectrum.lean` (it references
+-- the asymptotic spectrum `𝒳_P`, defined downstream of this file). The definition
+-- matches the survey `def:gapped` (survey.tex:1912-1914): disjunct (iii) is
+-- `∃ φ ∈ 𝒳, φ(a) = 1`, NOT the too-strong `a ∼ 1`.
 
 /-! ### Properties of Asymptotic Rank/Subrank -/
 

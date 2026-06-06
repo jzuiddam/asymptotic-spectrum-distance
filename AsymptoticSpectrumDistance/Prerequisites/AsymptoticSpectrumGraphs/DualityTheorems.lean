@@ -1036,6 +1036,46 @@ private lemma strictlyGapped_has_independent_pair (G : Graph)
   -- Apply strictlyGapped_contradicts_le_one
   exact strictlyGapped_contradicts_le_one (GraphClass.mk G) hG_le_1 hstrict
 
+/-- Concrete graph trichotomy used by the graph cohomomorphism comparison proof.
+
+This keeps the abstract `IsGapped` definition survey-correct, while still exposing
+the graph-specific relation witnesses needed below. -/
+private lemma graph_concrete_trichotomy (G : Graph) :
+    (∃ k : ℕ, 0 < k ∧ graphStrassenPreorder.rel 2 ((GraphClass.mk G) ^ k)) ∨
+      graphStrassenPreorder.rel (GraphClass.mk G) 0 ∨
+        graphStrassenPreorder.rel (GraphClass.mk G) 1 ∧
+          graphStrassenPreorder.rel 1 (GraphClass.mk G) := by
+  by_cases hindep : ∃ v₀ v₁ : G.V, v₀ ≠ v₁ ∧ ¬G.graph.Adj v₀ v₁
+  · exact Or.inl (graphs_with_independent_pair_gapped G hindep)
+  · right
+    push_neg at hindep
+    by_cases hempty : IsEmpty G.V
+    · left
+      change graphCohom (GraphClass.mk G) 0
+      rw [GraphClass.zero_def, graphCohom_mk]
+      simp only [EdgelessGraph]
+      use fun v => hempty.elim v
+      intro v
+      exact hempty.elim v
+    · right
+      rw [not_isEmpty_iff] at hempty
+      obtain ⟨v₀⟩ := hempty
+      constructor
+      · change graphCohom (GraphClass.mk G) (1 : GraphClass)
+        rw [GraphClass.one_def, graphCohom_mk]
+        simp only [EdgelessGraph]
+        use fun _ => ⟨0, by omega⟩
+        intro u v huv hnadj
+        exact (hnadj (hindep u v huv)).elim
+      · change graphCohom (1 : GraphClass) (GraphClass.mk G)
+        rw [GraphClass.one_def, graphCohom_mk]
+        simp only [EdgelessGraph]
+        use fun _ => v₀
+        intro u v huv
+        fin_cases u
+        fin_cases v
+        simp_all
+
 /-- GraphAsympRel implies AsympCohom for ALL graphs.
 
     Uses the trichotomy from graph_isGapped:
@@ -1046,7 +1086,7 @@ theorem graphAsympRel_implies_asympCohom (H G : Graph) :
     (GraphClass.mk H ≲ᴬ GraphClass.mk G) → AsympCohom H G := by
   intro hasym
   -- Use the trichotomy: every graph is strictly gapped, ≤ 0, or ≃ 1
-  rcases graph_isGapped (GraphClass.mk G) with hG_strict | hG_zero | ⟨hG_le_1, h1_le_G⟩
+  rcases graph_concrete_trichotomy G with hG_strict | hG_zero | ⟨hG_le_1, h1_le_G⟩
   · -- Case 1: G is strictly gapped (has independent pair)
     have hG_gapped := strictlyGapped_has_independent_pair G hG_strict
     exact graphAsympRel_implies_asympCohom_gapped H G hG_gapped hasym
@@ -1079,7 +1119,7 @@ theorem graphAsympRel_implies_asympCohom (H G : Graph) :
     -- From H ≲ᴬ G and G ≃ 1, deduce H ≤ 1
     have hH_le_1 : graphCohom (GraphClass.mk H) 1 := by
       -- Use trichotomy on H: strictly gapped, ≤ 0, or ≃ 1
-      rcases graph_isGapped (GraphClass.mk H) with hH_strict | hH_zero | ⟨hH_le_1', _⟩
+      rcases graph_concrete_trichotomy H with hH_strict | hH_zero | ⟨hH_le_1', _⟩
       · -- H strictly gapped (∃ k > 0, 2 ≤ H^k) leads to contradiction
         -- From H ≲ᴬ G, extract witness x with H^n ≤ G^n * x(n) and sInf{x(n)^{1/n}} = 1
         obtain ⟨x, hbound, hxinf⟩ := hasym
@@ -1201,7 +1241,7 @@ theorem graphAsympRel_implies_asympCohom (H G : Graph) :
       · -- H ≤ 1
         exact hH_le_1'
     -- Use trichotomy on H: strictly gapped, ≤ 0, or ≃ 1
-    rcases graph_isGapped (GraphClass.mk H) with hH_strict | hH_zero | ⟨hH_le_1', h1_le_H⟩
+    rcases graph_concrete_trichotomy H with hH_strict | hH_zero | ⟨hH_le_1', h1_le_H⟩
     · -- H strictly gapped contradicts H ≤ 1
       exact (strictlyGapped_contradicts_le_one (GraphClass.mk H) hH_le_1 hH_strict).elim
     · -- H ≤ 0
@@ -1290,9 +1330,8 @@ private lemma chibar_nonneg (G : Graph) : 0 ≤ χ̄_f G := by
   intro cover
   exact cover.totalWeight_nonneg
 
-set_option linter.unusedFintypeInType false in
 /-- If cliqueNum = 0, then V is empty (since each vertex forms a clique of size 1). -/
-private lemma isEmpty_of_cliqueNum_eq_zero {V : Type*} [Fintype V]
+private lemma isEmpty_of_cliqueNum_eq_zero {V : Type*} [Finite V]
     (G : SimpleGraph V) (h : G.cliqueNum = 0) : IsEmpty V := by
   classical
   by_contra hne
